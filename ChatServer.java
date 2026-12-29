@@ -50,12 +50,15 @@ public class ChatServer {
         clients.add(client);
         log("JOIN: " + client.getDisplayName() + " (" + client.remoteAddress
                 + ") | Active clients: " + clients.size());
+        client.sendMessage("[Server]: Welcome, " + client.getDisplayName() + "! Type /quit to leave.");
+        broadcast("[Server]: " + client.getDisplayName() + " has joined the chat.", client);
     }
 
     private void removeClient(ClientHandler client) {
         if (clients.remove(client)) {
             log("LEAVE: " + client.getDisplayName() + " (" + client.remoteAddress
                     + ") | Active clients: " + clients.size());
+            broadcast("[Server]: " + client.getDisplayName() + " has left the chat.", client);
         }
     }
 
