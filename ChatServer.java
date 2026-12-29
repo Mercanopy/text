@@ -8,6 +8,8 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -20,10 +22,12 @@ public class ChatServer {
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final int port;
+    private final Set<ClientHandler> clients;
     private final ExecutorService clientPool;
 
     public ChatServer(int port) {
         this.port = port;
+        this.clients = ConcurrentHashMap.newKeySet();
         this.clientPool = Executors.newFixedThreadPool(MAX_CLIENTS);
     }
 
@@ -40,6 +44,10 @@ public class ChatServer {
         } finally {
             clientPool.shutdown();
         }
+    }
+
+    private void removeClient(ClientHandler client) {
+        clients.remove(client);
     }
 
     private void log(String message) {
@@ -62,12 +70,12 @@ public class ChatServer {
 
         @Override
         public void run() {
-            log("Handling connection from " + remoteAddress);
             try (BufferedReader in = new BufferedReader(
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                  PrintWriter writer = new PrintWriter(
                     new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
                 this.out = writer;
+                clients.add(this);
                 String line;
                 while ((line = in.readLine()) != null) {
                     log(remoteAddress + ": " + line);
@@ -75,6 +83,7 @@ public class ChatServer {
             } catch (IOException e) {
                 log("Connection error with " + remoteAddress + ": " + e.getMessage());
             } finally {
+                removeClient(this);
                 close();
             }
         }
