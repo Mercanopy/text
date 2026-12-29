@@ -59,6 +59,14 @@ public class ChatServer {
         }
     }
 
+    private void broadcast(String message, ClientHandler sender) {
+        for (ClientHandler client : clients) {
+            if (client != sender) {
+                client.sendMessage(message);
+            }
+        }
+    }
+
     private String sanitizeUsername(String rawUsername, int clientPort) {
         if (rawUsername == null) {
             return "Guest-" + clientPort;
@@ -103,13 +111,22 @@ public class ChatServer {
 
                 String line;
                 while ((line = in.readLine()) != null) {
-                    log(username + ": " + line);
+                    if (line.trim().isEmpty()) {
+                        continue;
+                    }
+                    broadcast(line, this);
                 }
             } catch (IOException e) {
                 log("Connection error with " + getDisplayName() + ": " + e.getMessage());
             } finally {
                 removeClient(this);
                 close();
+            }
+        }
+
+        void sendMessage(String message) {
+            if (out != null) {
+                out.println(message);
             }
         }
 
