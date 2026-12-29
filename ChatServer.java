@@ -228,7 +228,29 @@ public class ChatServer {
         }
     }
 
+    private static int parsePort(String rawPort) {
+        try {
+            int parsed = Integer.parseInt(rawPort);
+            if (parsed < 1 || parsed > 65535) {
+                throw new IllegalArgumentException("Port must be between 1 and 65535.");
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid port number: " + rawPort, e);
+        }
+    }
+
     public static void main(String[] args) {
-        new ChatServer(DEFAULT_PORT).start();
+        int port = DEFAULT_PORT;
+        if (args.length > 0) {
+            try {
+                port = parsePort(args[0]);
+            } catch (IllegalArgumentException e) {
+                System.err.println(e.getMessage());
+                System.err.println("Usage: java ChatServer [port]");
+                System.exit(1);
+            }
+        }
+        new ChatServer(port).start();
     }
 }
