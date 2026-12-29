@@ -46,8 +46,17 @@ public class ChatServer {
         }
     }
 
+    private void addClient(ClientHandler client) {
+        clients.add(client);
+        log("JOIN: " + client.getDisplayName() + " (" + client.remoteAddress
+                + ") | Active clients: " + clients.size());
+    }
+
     private void removeClient(ClientHandler client) {
-        clients.remove(client);
+        if (clients.remove(client)) {
+            log("LEAVE: " + client.getDisplayName() + " (" + client.remoteAddress
+                    + ") | Active clients: " + clients.size());
+        }
     }
 
     private String sanitizeUsername(String rawUsername, int clientPort) {
@@ -90,7 +99,7 @@ public class ChatServer {
                     return;
                 }
                 this.username = sanitizeUsername(initialLine, socket.getPort());
-                clients.add(this);
+                addClient(this);
 
                 String line;
                 while ((line = in.readLine()) != null) {
