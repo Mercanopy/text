@@ -51,7 +51,7 @@ public class ChatClient {
                     break;
                 }
                 if (!message.isBlank()) {
-                    out.println(message);
+                    out.println(formatMessage(username, message.trim()));
                 }
             }
         } catch (IOException e) {
@@ -75,6 +75,10 @@ public class ChatClient {
                 running = false;
             }
         }
+    }
+
+    private String formatMessage(String username, String message) {
+        return "[" + username + "]: " + message;
     }
 
     private String promptUsername(Scanner scanner) {
