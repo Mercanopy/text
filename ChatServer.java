@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Multi-client TCP console chat server using standard java.net sockets.
@@ -39,8 +40,16 @@ public class ChatServer {
             log("ChatServer listening on port " + port + " (max clients: " + MAX_CLIENTS + ")...");
             while (running) {
                 Socket clientSocket = serverSocket.accept();
+                if (clients.size() >= MAX_CLIENTS) {
+                    rejectClient(clientSocket, "[Server]: Server is full. Please try again later.");
+                    continue;
+                }
                 ClientHandler handler = new ClientHandler(clientSocket);
-                clientPool.submit(handler);
+                try {
+                    clientPool.submit(handler);
+                } catch (RejectedExecutionException e) {
+                    rejectClient(clientSocket, "[Server]: Server is shutting down.");
+                }
             }
         } catch (IOException e) {
             if (running) {
@@ -48,6 +57,17 @@ public class ChatServer {
             }
         } finally {
             clientPool.shutdown();
+        }
+    }
+
+    private void rejectClient(Socket socket, String reason) {
+        log("REJECTED: " + socket.getRemoteSocketAddress() + " (" + reason + ")");
+        try (Socket closing = socket;
+             PrintWriter out = new PrintWriter(
+                     new OutputStreamWriter(closing.getOutputStream(), StandardCharsets.UTF_8), true)) {
+            out.println(reason);
+        } catch (IOException ignored) {
+            // Best-effort rejection notice.
         }
     }
 
