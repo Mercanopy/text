@@ -50,6 +50,14 @@ public class ChatServer {
         clients.remove(client);
     }
 
+    private String sanitizeUsername(String rawUsername, int clientPort) {
+        if (rawUsername == null) {
+            return "Guest-" + clientPort;
+        }
+        String cleaned = rawUsername.trim();
+        return cleaned.isEmpty() ? "Guest-" + clientPort : cleaned;
+    }
+
     private void log(String message) {
         System.out.println("[" + LocalTime.now().format(TIME_FORMAT) + "] " + message);
     }
@@ -81,7 +89,7 @@ public class ChatServer {
                 if (initialLine == null) {
                     return;
                 }
-                this.username = initialLine.trim();
+                this.username = sanitizeUsername(initialLine, socket.getPort());
                 clients.add(this);
 
                 String line;
