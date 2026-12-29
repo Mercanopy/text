@@ -19,6 +19,7 @@ public class ChatClient {
     private volatile Socket socket;
     private volatile BufferedReader in;
     private volatile PrintWriter out;
+    private volatile boolean running = true;
 
     public ChatClient(String host, int port) {
         this.host = host;
@@ -39,8 +40,40 @@ public class ChatClient {
                 return;
             }
             out.println(username);
+
+            Thread listenerThread = new Thread(this::listenForMessages, "chat-listener");
+            listenerThread.setDaemon(true);
+            listenerThread.start();
+
+            while (running && scanner.hasNextLine()) {
+                String message = scanner.nextLine();
+                if (!running) {
+                    break;
+                }
+                if (!message.isBlank()) {
+                    out.println(message);
+                }
+            }
         } catch (IOException e) {
             System.err.println("Could not connect to server: " + e.getMessage());
+        }
+    }
+
+    private void listenForMessages() {
+        try {
+            String serverMessage;
+            while (running && (serverMessage = in.readLine()) != null) {
+                System.out.println(serverMessage);
+            }
+            if (running) {
+                System.out.println("\nDisconnected from server.");
+                running = false;
+            }
+        } catch (IOException e) {
+            if (running) {
+                System.err.println("\nConnection lost: " + e.getMessage());
+                running = false;
+            }
         }
     }
 
