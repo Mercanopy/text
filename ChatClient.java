@@ -1,4 +1,8 @@
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
@@ -12,6 +16,9 @@ public class ChatClient {
 
     private final String host;
     private final int port;
+    private volatile Socket socket;
+    private volatile BufferedReader in;
+    private volatile PrintWriter out;
 
     public ChatClient(String host, int port) {
         this.host = host;
@@ -19,11 +26,19 @@ public class ChatClient {
     }
 
     public void start() {
-        try (Socket socket = new Socket(host, port);
-             Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
+        try (Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
+            this.socket = new Socket(host, port);
+            this.in = new BufferedReader(
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+            this.out = new PrintWriter(
+                    new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
+
             System.out.println("Connected to chat server at " + host + ":" + port);
             String username = promptUsername(scanner);
-            System.out.println("Joined as " + username + ".");
+            if (username.isEmpty()) {
+                return;
+            }
+            out.println(username);
         } catch (IOException e) {
             System.err.println("Could not connect to server: " + e.getMessage());
         }
