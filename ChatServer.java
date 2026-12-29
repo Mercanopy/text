@@ -62,6 +62,7 @@ public class ChatServer {
         private final Socket socket;
         private final String remoteAddress;
         private PrintWriter out;
+        private String username;
 
         ClientHandler(Socket socket) {
             this.socket = socket;
@@ -75,17 +76,28 @@ public class ChatServer {
                  PrintWriter writer = new PrintWriter(
                     new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
                 this.out = writer;
+
+                String initialLine = in.readLine();
+                if (initialLine == null) {
+                    return;
+                }
+                this.username = initialLine.trim();
                 clients.add(this);
+
                 String line;
                 while ((line = in.readLine()) != null) {
-                    log(remoteAddress + ": " + line);
+                    log(username + ": " + line);
                 }
             } catch (IOException e) {
-                log("Connection error with " + remoteAddress + ": " + e.getMessage());
+                log("Connection error with " + getDisplayName() + ": " + e.getMessage());
             } finally {
                 removeClient(this);
                 close();
             }
+        }
+
+        String getDisplayName() {
+            return username != null ? username : remoteAddress;
         }
 
         void close() {
