@@ -1,12 +1,15 @@
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Multi-client TCP console chat server using standard java.net sockets.
  */
 public class ChatServer {
     public static final int DEFAULT_PORT = 5000;
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final int port;
 
@@ -16,14 +19,22 @@ public class ChatServer {
 
     public void start() {
         try (ServerSocket serverSocket = new ServerSocket(port)) {
-            System.out.println("ChatServer listening on port " + port + "...");
+            log("ChatServer listening on port " + port + "...");
             while (true) {
                 Socket clientSocket = serverSocket.accept();
-                System.out.println("Accepted connection from " + clientSocket.getRemoteSocketAddress());
+                log("Accepted connection from " + clientSocket.getRemoteSocketAddress());
             }
         } catch (IOException e) {
-            System.err.println("Server error: " + e.getMessage());
+            logError("Server error: " + e.getMessage());
         }
+    }
+
+    private void log(String message) {
+        System.out.println("[" + LocalTime.now().format(TIME_FORMAT) + "] " + message);
+    }
+
+    private void logError(String message) {
+        System.err.println("[" + LocalTime.now().format(TIME_FORMAT) + "] ERROR: " + message);
     }
 
     public static void main(String[] args) {
