@@ -13,6 +13,7 @@ import java.util.Scanner;
 public class ChatClient {
     public static final String DEFAULT_HOST = "localhost";
     public static final int DEFAULT_PORT = 5000;
+    private static final String QUIT_COMMAND = "/quit";
 
     private final String host;
     private final int port;
@@ -50,12 +51,41 @@ public class ChatClient {
                 if (!running) {
                     break;
                 }
-                if (!message.isBlank()) {
-                    out.println(formatMessage(username, message.trim()));
+                String trimmed = message.trim();
+                if (QUIT_COMMAND.equalsIgnoreCase(trimmed)) {
+                    out.println(QUIT_COMMAND);
+                    running = false;
+                    break;
+                }
+                if (!trimmed.isEmpty()) {
+                    out.println(formatMessage(username, trimmed));
                 }
             }
         } catch (IOException e) {
             System.err.println("Could not connect to server: " + e.getMessage());
+        } finally {
+            disconnect();
+        }
+    }
+
+    private void disconnect() {
+        running = false;
+        if (out != null) {
+            out.close();
+        }
+        if (in != null) {
+            try {
+                in.close();
+            } catch (IOException ignored) {
+                // Closing input stream during shutdown.
+            }
+        }
+        if (socket != null && !socket.isClosed()) {
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+                // Closing socket during shutdown.
+            }
         }
     }
 
