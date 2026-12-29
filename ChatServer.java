@@ -5,6 +5,7 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -19,11 +20,13 @@ import java.util.concurrent.Executors;
 public class ChatServer {
     public static final int DEFAULT_PORT = 5000;
     private static final int MAX_CLIENTS = 100;
+    private static final String QUIT_COMMAND = "/quit";
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final int port;
     private final Set<ClientHandler> clients;
     private final ExecutorService clientPool;
+    private volatile boolean running = true;
 
     public ChatServer(int port) {
         this.port = port;
@@ -34,13 +37,15 @@ public class ChatServer {
     public void start() {
         try (ServerSocket serverSocket = new ServerSocket(port)) {
             log("ChatServer listening on port " + port + " (max clients: " + MAX_CLIENTS + ")...");
-            while (true) {
+            while (running) {
                 Socket clientSocket = serverSocket.accept();
                 ClientHandler handler = new ClientHandler(clientSocket);
                 clientPool.submit(handler);
             }
         } catch (IOException e) {
-            logError("Server error: " + e.getMessage());
+            if (running) {
+                logError("Server error: " + e.getMessage());
+            }
         } finally {
             clientPool.shutdown();
         }
@@ -114,13 +119,22 @@ public class ChatServer {
 
                 String line;
                 while ((line = in.readLine()) != null) {
+                    if (QUIT_COMMAND.equalsIgnoreCase(line.trim())) {
+                        break;
+                    }
                     if (line.trim().isEmpty()) {
                         continue;
                     }
                     broadcast(line, this);
                 }
+            } catch (SocketException e) {
+                if (running) {
+                    log("Client disconnected unexpectedly: " + getDisplayName());
+                }
             } catch (IOException e) {
-                log("Connection error with " + getDisplayName() + ": " + e.getMessage());
+                if (running) {
+                    log("I/O error with " + getDisplayName() + ": " + e.getMessage());
+                }
             } finally {
                 removeClient(this);
                 close();
