@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Multi-client TCP console chat server using standard java.net sockets.
@@ -28,6 +29,7 @@ public class ChatServer {
     private final Set<ClientHandler> clients;
     private final ExecutorService clientPool;
     private volatile boolean running = true;
+    private volatile ServerSocket serverSocket;
 
     public ChatServer(int port) {
         this.port = port;
@@ -36,10 +38,13 @@ public class ChatServer {
     }
 
     public void start() {
-        try (ServerSocket serverSocket = new ServerSocket(port)) {
+        Runtime.getRuntime().addShutdownHook(new Thread(this::stop, "server-shutdown"));
+
+        try (ServerSocket socket = new ServerSocket(port)) {
+            this.serverSocket = socket;
             log("ChatServer listening on port " + port + " (max clients: " + MAX_CLIENTS + ")...");
             while (running) {
-                Socket clientSocket = serverSocket.accept();
+                Socket clientSocket = socket.accept();
                 if (clients.size() >= MAX_CLIENTS) {
                     rejectClient(clientSocket, "[Server]: Server is full. Please try again later.");
                     continue;
@@ -56,8 +61,41 @@ public class ChatServer {
                 logError("Server error: " + e.getMessage());
             }
         } finally {
-            clientPool.shutdown();
+            stop();
         }
+    }
+
+    public synchronized void stop() {
+        if (!running && clientPool.isShutdown()) {
+            return;
+        }
+        running = false;
+        log("Shutting down ChatServer...");
+
+        if (serverSocket != null && !serverSocket.isClosed()) {
+            try {
+                serverSocket.close();
+            } catch (IOException ignored) {
+                // Closing server socket to unblock accept().
+            }
+        }
+
+        for (ClientHandler client : clients) {
+            client.sendMessage("[Server]: Server is shutting down.");
+            client.close();
+        }
+        clients.clear();
+
+        clientPool.shutdown();
+        try {
+            if (!clientPool.awaitTermination(5, TimeUnit.SECONDS)) {
+                clientPool.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            clientPool.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        log("ChatServer stopped.");
     }
 
     private void rejectClient(Socket socket, String reason) {
