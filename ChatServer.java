@@ -1,6 +1,11 @@
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ExecutorService;
@@ -27,7 +32,8 @@ public class ChatServer {
             log("ChatServer listening on port " + port + " (max clients: " + MAX_CLIENTS + ")...");
             while (true) {
                 Socket clientSocket = serverSocket.accept();
-                log("Accepted connection from " + clientSocket.getRemoteSocketAddress());
+                ClientHandler handler = new ClientHandler(clientSocket);
+                clientPool.submit(handler);
             }
         } catch (IOException e) {
             logError("Server error: " + e.getMessage());
@@ -42,6 +48,46 @@ public class ChatServer {
 
     private void logError(String message) {
         System.err.println("[" + LocalTime.now().format(TIME_FORMAT) + "] ERROR: " + message);
+    }
+
+    private final class ClientHandler implements Runnable {
+        private final Socket socket;
+        private final String remoteAddress;
+        private PrintWriter out;
+
+        ClientHandler(Socket socket) {
+            this.socket = socket;
+            this.remoteAddress = socket.getRemoteSocketAddress().toString();
+        }
+
+        @Override
+        public void run() {
+            log("Handling connection from " + remoteAddress);
+            try (BufferedReader in = new BufferedReader(
+                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                 PrintWriter writer = new PrintWriter(
+                    new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
+                this.out = writer;
+                String line;
+                while ((line = in.readLine()) != null) {
+                    log(remoteAddress + ": " + line);
+                }
+            } catch (IOException e) {
+                log("Connection error with " + remoteAddress + ": " + e.getMessage());
+            } finally {
+                close();
+            }
+        }
+
+        void close() {
+            try {
+                if (!socket.isClosed()) {
+                    socket.close();
+                }
+            } catch (IOException ignored) {
+                // Socket already closed or shutting down.
+            }
+        }
     }
 
     public static void main(String[] args) {
