@@ -3,7 +3,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.net.ConnectException;
 import java.net.Socket;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 
@@ -41,6 +43,7 @@ public class ChatClient {
                 return;
             }
             out.println(username);
+            System.out.println("Type a message and press Enter to send. Type " + QUIT_COMMAND + " to exit.");
 
             Thread listenerThread = new Thread(this::listenForMessages, "chat-listener");
             listenerThread.setDaemon(true);
@@ -61,10 +64,20 @@ public class ChatClient {
                     out.println(formatMessage(username, trimmed));
                 }
             }
+        } catch (UnknownHostException e) {
+            System.err.println("Unknown host: " + host);
+        } catch (ConnectException e) {
+            System.err.println("Could not connect to " + host + ":" + port + ". Is ChatServer running?");
         } catch (IOException e) {
-            System.err.println("Could not connect to server: " + e.getMessage());
+            if (running) {
+                System.err.println("Connection error: " + e.getMessage());
+            }
         } finally {
+            boolean hadSocket = socket != null;
             disconnect();
+            if (hadSocket) {
+                System.out.println("Goodbye!");
+            }
         }
     }
 
@@ -96,7 +109,7 @@ public class ChatClient {
                 System.out.println(serverMessage);
             }
             if (running) {
-                System.out.println("\nDisconnected from server.");
+                System.out.println("\nDisconnected from server. Press Enter to exit.");
                 running = false;
             }
         } catch (IOException e) {
