@@ -69,8 +69,9 @@ public class ChatServer {
 
     private void broadcast(String message, ClientHandler sender) {
         for (ClientHandler client : clients) {
-            if (client != sender) {
-                client.sendMessage(message);
+            if (client != sender && !client.sendMessage(message)) {
+                removeClient(client);
+                client.close();
             }
         }
     }
@@ -94,6 +95,7 @@ public class ChatServer {
     private final class ClientHandler implements Runnable {
         private final Socket socket;
         private final String remoteAddress;
+        private final Object writeLock = new Object();
         private PrintWriter out;
         private String username;
 
@@ -108,7 +110,9 @@ public class ChatServer {
                     new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                  PrintWriter writer = new PrintWriter(
                     new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true)) {
-                this.out = writer;
+                synchronized (writeLock) {
+                    this.out = writer;
+                }
 
                 String initialLine = in.readLine();
                 if (initialLine == null) {
@@ -141,9 +145,13 @@ public class ChatServer {
             }
         }
 
-        void sendMessage(String message) {
-            if (out != null) {
+        boolean sendMessage(String message) {
+            synchronized (writeLock) {
+                if (out == null || socket.isClosed()) {
+                    return false;
+                }
                 out.println(message);
+                return !out.checkError();
             }
         }
 
