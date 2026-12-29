@@ -1,5 +1,7 @@
 import java.io.IOException;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.Scanner;
 
 /**
  * Console TCP chat client using standard java.net sockets.
@@ -17,10 +19,27 @@ public class ChatClient {
     }
 
     public void start() {
-        try (Socket socket = new Socket(host, port)) {
+        try (Socket socket = new Socket(host, port);
+             Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
             System.out.println("Connected to chat server at " + host + ":" + port);
+            String username = promptUsername(scanner);
+            System.out.println("Joined as " + username + ".");
         } catch (IOException e) {
             System.err.println("Could not connect to server: " + e.getMessage());
+        }
+    }
+
+    private String promptUsername(Scanner scanner) {
+        while (true) {
+            System.out.print("Enter your username: ");
+            if (!scanner.hasNextLine()) {
+                return "";
+            }
+            String input = scanner.nextLine().trim();
+            if (!input.isEmpty()) {
+                return input;
+            }
+            System.out.println("Username cannot be empty. Please try again.");
         }
     }
 
